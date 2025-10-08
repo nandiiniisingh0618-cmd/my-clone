@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DoubleCheck - Document Similarity Analyzer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .upload-section {
+            margin-bottom: 20px;
+        }
+
+        .upload-box {
+            border: 2px dashed #667eea;
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8f9ff;
+        }
+
+        .upload-box:hover {
+            background: #eef2ff;
+            border-color: #764ba2;
+        }
+
+        .upload-box.active {
+            background: #e0e7ff;
+            border-color: #764ba2;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .file-name {
+            margin-top: 15px;
+            color: #28a745;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+            margin-top: 20px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .result-section {
+            margin-top: 30px;
+            padding: 25px;
+            background: #f8f9ff;
+            border-radius: 12px;
+            display: none;
+        }
+
+        .result-section.show {
+            display: block;
+        }
+
+        .similarity-score {
+            text-align: center;
+            font-size: 48px;
+            font-weight: bold;
+            color: #667eea;
+            margin: 20px 0;
+        }
+
+        .result-label {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #e0e7ff;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s;
+        }
+
+        .loader {
+            text-align: center;
+            padding: 20px;
+            display: none;
+        }
+
+        .loader.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            color: #dc3545;
+            text-align: center;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 DoubleCheck</h1>
+        <p class="subtitle">Upload two documents to check similarity</p>
+
+        <div class="upload-section">
+            <label class="label">Document 1</label>
+            <div class="upload-box" id="uploadBox1" onclick="document.getElementById('file1').click()">
+                <div class="upload-icon">📄</div>
+                <p>Click or drag to upload first document</p>
+                <p style="font-size: 12px; color: #999; margin-top: 5px;">Supports: TXT, PDF, DOCX</p>
+                <div class="file-name" id="fileName1"></div>
+            </div>
+            <input type="file" id="file1" accept=".txt,.pdf,.doc,.docx">
+        </div>
+
+        <div class="upload-section">
+            <label class="label">Document 2</label>
+            <div class="upload-box" id="uploadBox2" onclick="document.getElementById('file2').click()">
+                <div class="upload-icon">📄</div>
+                <p>Click or drag to upload second document</p>
+                <p style="font-size: 12px; color: #999; margin-top: 5px;">Supports: TXT, PDF, DOCX</p>
+                <div class="file-name" id="fileName2"></div>
+            </div>
+            <input type="file" id="file2" accept=".txt,.pdf,.doc,.docx">
+        </div>
+
+        <button class="btn" id="checkBtn" disabled>Check Similarity</button>
+
+        <div class="loader" id="loader">
+            <div class="spinner"></div>
+            <p style="margin-top: 15px; color: #666;">Analyzing documents...</p>
+        </div>
+
+        <div class="result-section" id="resultSection">
+            <p class="result-label">Similarity Score</p>
+            <div class="similarity-score" id="similarityScore">0%</div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <p class="error" id="errorMsg"></p>
+    </div>
+
+    <script>
+        let file1 = null;
+        let file2 = null;
+
+        // File input handlers
+        document.getElementById('file1').addEventListener('change', function(e) {
+            file1 = e.target.files[0];
+            if (file1) {
+                document.getElementById('fileName1').textContent = '✓ ' + file1.name;
+                document.getElementById('uploadBox1').classList.add('active');
+            }
+            checkBothFiles();
+        });
+
+        document.getElementById('file2').addEventListener('change', function(e) {
+            file2 = e.target.files[0];
+            if (file2) {
+                document.getElementById('fileName2').textContent = '✓ ' + file2.name;
+                document.getElementById('uploadBox2').classList.add('active');
+            }
+            checkBothFiles();
+        });
+
+        // Enable button when both files are selected
+        function checkBothFiles() {
+            const btn = document.getElementById('checkBtn');
+            if (file1 && file2) {
+                btn.disabled = false;
+            } else {
+                btn.disabled = true;
+            }
+        }
+
+        // Check similarity button
+        document.getElementById('checkBtn').addEventListener('click', async function() {
+            const errorMsg = document.getElementById('errorMsg');
+            const loader = document.getElementById('loader');
+            const resultSection = document.getElementById('resultSection');
+            
+            errorMsg.textContent = '';
+            resultSection.classList.remove('show');
+            loader.classList.add('show');
+
+            const formData = new FormData();
+            formData.append('file1', file1);
+            formData.append('file2', file2);
+
+            try {
+                const response = await fetch('http://localhost:8080/compare', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error('Server error');
+                }
+
+                const data = await response.json();
+                
+                loader.classList.remove('show');
+                resultSection.classList.add('show');
+                
+                const similarity = data.similarity.toFixed(2);
+                document.getElementById('similarityScore').textContent = similarity + '%';
+                document.getElementById('progressFill').style.width = similarity + '%';
+
+            } catch (error) {
+                loader.classList.remove('show');
+                errorMsg.textContent = 'Error: Could not connect to server. Make sure Java backend is running on port 8080.';
+            }
+        });
+    </script>
+</body>
+</html>
