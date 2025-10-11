@@ -5,13 +5,18 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public class DocumentComparisonServer {
+    private static DatabaseManager dbManager;
 
     public static void main(String[] args) throws IOException {
+        // Initialize database
+        dbManager = new DatabaseManager();
+        
         // Create HTTP server on port 8080
         HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
         
-        // Add endpoint for document comparison
+        // Add endpoints
         server.createContext("/compare", new CompareHandler());
+        server.createContext("/history", new HistoryHandler());
         
         // Start server
         server.setExecutor(null);
@@ -19,6 +24,13 @@ public class DocumentComparisonServer {
         
         System.out.println("✅ DoubleCheck Server running on http://localhost:8080");
         System.out.println("📁 Ready to compare documents (TXT & PDF supported)");
+        System.out.println("💾 Database enabled - all comparisons will be saved");
+        
+        // Shutdown hook to close database
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            System.out.println("\n🛑 Shutting down server...");
+            dbManager.close();
+        }));
     }
 
     static class CompareHandler implements HttpHandler {
@@ -64,9 +76,16 @@ public class DocumentComparisonServer {
                 // Calculate similarity
                 double similarity = SimilarityCalculator.calculate(text1, text2);
                 
+                // Save to database
+                dbManager.saveComparison(
+                    file1.fileName, file1.content,
+                    file2.fileName, file2.content,
+                    similarity
+                );
+                
                 // Send response
                 String jsonResponse = String.format(
-                    "{\"similarity\": %.2f, \"status\": \"success\", \"file1\": \"%s\", \"file2\": \"%s\"}", 
+                    "{\"similarity\": %.2f, \"status\": \"success\", \"file1\": \"%s\", \"file2\": \"%s\", \"saved\": true}", 
                     similarity, file1.fileName, file2.fileName
                 );
                 sendResponse(exchange, 200, jsonResponse);
@@ -85,9 +104,6 @@ public class DocumentComparisonServer {
             os.close();
         }
 
-        /**
-         * Parse multipart form data to extract files with their names and content
-         */
         private Map<String, FileData> parseMultipartData(InputStream input, String boundary) throws IOException {
             Map<String, FileData> files = new HashMap<>();
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -143,6 +159,40 @@ public class DocumentComparisonServer {
             }
             
             return files;
+        }
+    }
+
+    /**
+     * Handler for viewing comparison history
+     */
+    static class HistoryHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            // Add CORS headers
+            exchange.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
+            exchange.getResponseHeaders().add("Access-Control-Allow-Methods", "GET, OPTIONS");
+            
+            if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
+                exchange.sendResponseHeaders(200, -1);
+                return;
+            }
+            
+            if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
+                sendResponse(exchange, 405, "{\"error\": \"Only GET method allowed\"}");
+                return;
+            }
+
+            // Get all comparisons
+            String history = dbManager.getAllComparisons();
+            sendResponse(exchange, 200, history);
+        }
+
+        private void sendResponse(HttpExchange exchange, int statusCode, String response) throws IOException {
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(statusCode, response.length());
+            OutputStream os = exchange.getResponseBody();
+            os.write(response.getBytes());
+            os.close();
         }
     }
 
